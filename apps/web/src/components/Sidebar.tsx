@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { LogOut, Menu, ShieldCheck, X } from 'lucide-react';
 import { useAuth } from '../lib/auth-context';
+import { Button, Modal } from './ui';
 
 const HUB_NAME = 'Dare Adeboye Innovation Hub';
 
@@ -12,11 +13,38 @@ export function Sidebar() {
   const { user, logout } = useAuth();
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [showSignOutConfirm, setShowSignOutConfirm] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
 
   if (!user) return null;
 
   const isSuperAdmin = user.role === 'SUPER_ADMIN';
   const basePath = isSuperAdmin ? '/super-admin' : '/staff';
+
+  const performSignOut = async () => {
+    setSigningOut(true);
+    try {
+      await logout(
+        pathname.startsWith('/super-admin')
+          ? '/super-admin'
+          : pathname.startsWith('/staff')
+          ? '/staff'
+          : '/staff-login',
+      );
+    } finally {
+      setSigningOut(false);
+      setShowSignOutConfirm(false);
+    }
+  };
+
+  const handleSignOutClick = () => {
+    if (isSuperAdmin) {
+      setMobileOpen(false);
+      setShowSignOutConfirm(true);
+      return;
+    }
+    void performSignOut();
+  };
 
   const navItems = [
     { label: 'Dashboard', href: basePath, exact: true },
@@ -113,15 +141,7 @@ export function Sidebar() {
           )}
           <button
             type="button"
-            onClick={() =>
-              logout(
-                pathname.startsWith('/super-admin')
-                  ? '/super-admin'
-                  : pathname.startsWith('/staff')
-                  ? '/staff'
-                  : '/staff-login',
-              )
-            }
+            onClick={handleSignOutClick}
             title="Sign out"
             aria-label="Sign out"
             className="text-[#6B7A8C] hover:text-red-600 p-2 rounded-lg hover:bg-red-50 transition flex-shrink-0"
@@ -194,6 +214,38 @@ export function Sidebar() {
         </div>
         {renderUserFooter()}
       </aside>
+
+      {/* Super Admin Sign Out Confirmation Modal */}
+      {isSuperAdmin && (
+        <Modal
+          open={showSignOutConfirm}
+          title="Sign Out"
+          subtitle="Are you sure you want to sign out of your Super Admin account?"
+          onClose={() => {
+            if (!signingOut) setShowSignOutConfirm(false);
+          }}
+        >
+          <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#E6ECF2]">
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={signingOut}
+              onClick={() => setShowSignOutConfirm(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="danger"
+              isLoading={signingOut}
+              onClick={() => void performSignOut()}
+            >
+              <LogOut className="w-4 h-4" />
+              {signingOut ? 'Signing Out...' : 'Yes, Sign Out'}
+            </Button>
+          </div>
+        </Modal>
+      )}
     </>
   );
 }
